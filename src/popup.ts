@@ -33,12 +33,14 @@ import {
     warning.className = "warning";
     warning.innerText = "Do NOT freeze tabs with unsaved work!";
 
-    const discardCurrentTab = button("Freeze Current Tab", () => {
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (tabs[0]) chrome.tabs.discard(tabs[0].id);
-
-        // render() not needed; discarding all tabs closes extension UI
+    const discardCurrentTab = button("Freeze Current Tab", async () => {
+      const tabs = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
       });
+      if (tabs[0]) await chrome.tabs.discard(tabs[0].id);
+
+      // render() not needed; discarding all tabs closes extension UI
     });
 
     const discardAllWindows = button("Freeze all Tabs in all Windows", () => {
@@ -74,10 +76,8 @@ import {
         titleDiv = document.createTextNode(titleText);
       }
 
-      const discardAllButton = button("Freeze all tabs", () => {
-        w.tabs.forEach((t) =>
-          chrome.tabs.discard(t.id, (tabOrUndefined) => {})
-        );
+      const discardAllButton = button("Freeze all tabs", async () => {
+        await Promise.all(w.tabs.map((t) => chrome.tabs.discard(t.id)));
 
         // if current window, discarding current tab will also close extension UI
         if (!w.focused) render();
@@ -166,17 +166,17 @@ const button = (text: string, cb: () => void, className?: string) => {
   const renderSaveSession = async () => {
     const { title, save, saveToClipboard } = await createSessionConfig();
 
-    const saveBtn = button(title, () => {
-      save();
-      renderSessions();
+    const saveBtn = button(title, async () => {
+      await save();
+      await renderSessions();
     });
 
     const appRoot = document.getElementById("save");
     appRoot.innerHTML = "";
     appRoot.appendChild(saveBtn);
     appRoot.appendChild(
-      button("Export", () => {
-        saveToClipboard();
+      button("Export", async () => {
+        await saveToClipboard();
       })
     );
   };
@@ -184,7 +184,7 @@ const button = (text: string, cb: () => void, className?: string) => {
   renderSaveSession();
 
   const renderSessions = async () => {
-    const sessions = getSessions();
+    const sessions = await getSessions();
 
     const sessionDiv = document.createElement("DIV");
     sessions.forEach((sesh) => {
@@ -200,18 +200,18 @@ const button = (text: string, cb: () => void, className?: string) => {
       ).toLocaleTimeString()}`;
 
       seshDiv.appendChild(
-        button("Open", () => {
-          openWindows(sesh.windows);
+        button("Open", async () => {
+          await openWindows(sesh.windows);
         })
       );
 
       seshDiv.appendChild(
         button(
           "Delete",
-          () => {
+          async () => {
             const newS = sessions.filter((s) => s !== sesh);
-            saveSessions(newS);
-            renderSessions();
+            await saveSessions(newS);
+            await renderSessions();
           },
           "danger"
         )

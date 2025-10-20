@@ -119,18 +119,22 @@ const createTab = async (windowId: number, tab: chrome.tabs.Tab) => {
 
 const TAB_FREEZER__SAVED_SESSIONS = "TAB_FREEZER__SAVED_SESSIONS";
 
-export const getSessions = (): SessionI[] =>
-  JSON.parse(localStorage.getItem(TAB_FREEZER__SAVED_SESSIONS)) ?? [];
-
-const saveSession = (session: SessionI) => {
-  localStorage.setItem(
-    TAB_FREEZER__SAVED_SESSIONS,
-    JSON.stringify([...getSessions(), session])
-  );
+export const getSessions = async (): Promise<SessionI[]> => {
+  const result = await chrome.storage.local.get([TAB_FREEZER__SAVED_SESSIONS]);
+  return result[TAB_FREEZER__SAVED_SESSIONS] ?? [];
 };
 
-export const saveSessions = (sessions: SessionI[]) => {
-  localStorage.setItem(TAB_FREEZER__SAVED_SESSIONS, JSON.stringify(sessions));
+const saveSession = async (session: SessionI) => {
+  const sessions = await getSessions();
+  await chrome.storage.local.set({
+    [TAB_FREEZER__SAVED_SESSIONS]: [...sessions, session],
+  });
+};
+
+export const saveSessions = async (sessions: SessionI[]) => {
+  await chrome.storage.local.set({
+    [TAB_FREEZER__SAVED_SESSIONS]: sessions,
+  });
 };
 
 export const createSessionConfig = async () => {
@@ -170,13 +174,14 @@ export const createSessionConfig = async () => {
 
   const title = `Save Session (${CONFIG.windows.length} windows)`;
 
-  const save = () => {
+  const save = async () => {
     CONFIG.timestamp = Date.now();
-    saveSession(CONFIG);
+    await saveSession(CONFIG);
   };
 
-  const saveToClipboard = () => {
-    const txt = localStorage.getItem(TAB_FREEZER__SAVED_SESSIONS);
+  const saveToClipboard = async () => {
+    const sessions = await getSessions();
+    const txt = JSON.stringify(sessions);
     navigator.clipboard.writeText(txt).then(
       () => alert("Copied to clipboard"),
       () => alert("Export failed")
